@@ -66,3 +66,8 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store

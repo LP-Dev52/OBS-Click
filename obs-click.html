@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OBS Click</title>
+  <link rel="stylesheet" href="css/theme.css">
+</head>
+<body class="dock-body">
+  <header class="dock-header">
+    <div class="dock-title-wrap">
+      <span id="statusDot" class="status-dot disconnected" title="Desconectado"></span>
+      <span class="dock-title">OBS Click</span>
+      <span id="collectionName" class="dock-collection"></span>
+    </div>
+    <div class="dock-header-actions">
+      <div class="density-pill" title="Adensamento: P (Compacto), M (Médio), G (Grande) ou Ajustar à janela">
+        <button type="button" data-density="compact" class="active">P</button>
+        <button type="button" data-density="medium">M</button>
+        <button type="button" data-density="large">G</button>
+        <button type="button" data-density="autofit">Ajustar</button>
+      </div>
+      <button id="gearBtn" class="icon-btn" type="button" title="Configurações">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="dockMain" class="dock-main">
+    <div id="popupFallbackBanner" class="banner warn" style="display:none;"></div>
+    <div id="connectionBanner" class="banner warn" style="display:none;"></div>
+    <div id="connectMount"></div>
+    <div id="switchesMount" class="switch-grid d-compact"></div>
+  </main>
+
+  <script src="js/sha256.js"></script>
+  <script src="js/obsws.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/connect.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const dockMain = document.getElementById('dockMain');
+      const statusDot = document.getElementById('statusDot');
+      const collectionEl = document.getElementById('collectionName');
+      const gearBtn = document.getElementById('gearBtn');
+      const popupFallbackBanner = document.getElementById('popupFallbackBanner');
+      const connectionBanner = document.getElementById('connectionBanner');
+      const connectMount = document.getElementById('connectMount');
+      const switchesMount = document.getElementById('switchesMount');
+      const densityButtons = Array.from(document.querySelectorAll('.density-pill button'));
+
+      const ws = new ObsWsClient();
+      const model = new ObsClickModel(ws);
+
+      let currentCollection = '';
+      let config = ObsClickStore.defaultConfig();
+      let syncInFlight = false;
+      let syncPending = false;
+      let resizeTimer = null;
+      let configWin = null;
+
+      function closeConfigPopup() {
+        if (configWin && !configWin.closed) {
+          try { configWin.close(); } catch (_) {}
+        }
+        configWin = null;
+      }
+
+      const STATUS_LABELS = {
+        connected: 'Conectado ao OBS',
+        connecting: 'Conectando ao OBS...',
+        auth_error: 'Erro de autenticação',
+        disconnected: 'Desconectado'
+      };
+
+      function buildConfigUrl() {
+        const url = new URL('config.html', window.location.href);
+        if (window.location.search) {
+          url.search = window.location.search;
+        }
+        return url.href;
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+
+      function showPopupFallback() {
+        const cfgUrl = buildConfigUrl();
+        popupFallbackBanner.innerHTML = '';
+        popupFallbackBanner.style.display = 'flex';
+
+        const msg = document.createElement('div');
+        msg.textContent = 'O OBS bloqueou a abertura da janela avulsa. Adicione esta URL como uma 2ª dock (Docks > Docks de navegador personalizados) e deixe-a flutuante:';
+        popupFallbackBanner.appendChild(msg);
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.readOnly = true;
+        input.value = cfgUrl;
+        input.className = 'url-copy-box';
+        input.addEventListener('click', () => input.select());
+        popupFallbackBanner.appendChild(input);
+
+        const actions = document.createElement('div');
+        actions.className = 'banner-actions';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'primary';
+        copyBtn.textContent = 'Copiar URL';
+        copyBtn.addEventListener('click', () => {
+          copyText(cfgUrl).then(() => {
+            copyBtn.textContent = 'Copiado!';
+            setTimeout(() => { copyBtn.textContent = 'Copiar URL'; }, 1500);
+          });
+        });
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.textContent = 'Fechar';
+        closeBtn.addEventListener('click', () => {
+          popupFallbackBanner.style.display = 'none';
+        });
+
+        actions.appendChild(copyBtn);
+        actions.appendChild(closeBtn);
+        popupFallbackBanner.appendChild(actions);
+      }
+
+      gearBtn.addEventListener('click', () => {
+        if (configWin && !configWin.closed) {
+          try { configWin.focus(); return; } catch (_) {}
+        }
+        const cfgUrl = buildConfigUrl();
+        let win = null;
+        try {
+          win = window.open(cfgUrl, 'obs-click-config', 'width=840,height=740,resizable=yes,scrollbars=yes');
+        } catch (_) {
+          win = null;
+        }
+        if (!win) {
+          showPopupFallback();
+          return;
+        }
+        configWin = win;
+        try { win.focus(); } catch (_) {}
+        setTimeout(() => {
+          try {
+            if (!win || win.closed) {
+              configWin = null;
+              showPopupFallback();
+            }
+          } catch (_) {
+            showPopupFallback();
+          }
+        }, 500);
+      });
+
+      function syncDensityPill() {
+        const ui = (config && config.ui) || { density: 'compact', autoFit: false };
+        for (const btn of densityButtons) {
+          const d = btn.dataset.density;
+          if (d === 'autofit') {
+            btn.classList.toggle('active', Boolean(ui.autoFit));
+          } else {
+            btn.classList.toggle('active', !ui.autoFit && ui.density === d);
+          }
+        }
+      }
+
+      async function applyUiMode(mode) {
+        if (!config.ui) config.ui = { density: 'compact', autoFit: false };
+        if (mode === 'autofit') {
+          config.ui.autoFit = !config.ui.autoFit;
+        } else {
+          config.ui.density = mode;
+          config.ui.autoFit = false;
+        }
+        syncDensityPill();
+        renderPanel();
+
+        if (currentCollection) {
+          ObsClickStore.saveLocalUi(currentCollection, config.ui);
+        }
+        if (ws.status === 'connected' && currentCollection) {
+          try {
+            await ObsClickStore.saveConfig(ws, currentCollection, config);
+          } catch (e) {
+            console.warn('Falha ao salvar preferência visual no OBS:', e);
+          }
+        }
+      }
+
+      for (const btn of densityButtons) {
+        btn.addEventListener('click', () => {
+          applyUiMode(btn.dataset.density);
+        });
+      }
+
+      function computeAutoFitLayout() {
+        const availW = Math.max(150, dockMain.clientWidth - 10);
+        const availH = Math.max(80, dockMain.clientHeight - 10);
+        const gap = 6;
+        const cols = Math.max(1, Math.floor((availW + gap) / (185 + gap)));
+
+        // Conta linhas considerando pastas fechadas (blocos de switches em cols + 1 linha por pasta)
+        let closedRows = 0;
+        let run = 0;
+        for (const it of config.items || []) {
+          if (it.type === 'folder') {
+            if (run > 0) {
+              closedRows += Math.ceil(run / cols);
+              run = 0;
+            }
+            closedRows += 1;
+          } else if (it.type === 'switch') {
+            run += 1;
+          }
+        }
+        if (run > 0) {
+          closedRows += Math.ceil(run / cols);
+        }
+        closedRows = Math.max(1, closedRows);
+
+        const baseH = Math.max(30, Math.floor((availH - (closedRows - 1) * gap) / closedRows));
+        const fontSize = Math.max(12, Math.min(16, Math.round(baseH * 0.34)));
+        const swH = Math.max(16, Math.min(26, Math.round(baseH * 0.52)));
+        const swW = Math.round(swH * 1.75);
+        const knob = swH - 4;
+
+        return {
+          cols,
+          baseH,
+          fontSize,
+          swW,
+          swH,
+          knob,
+          knobOn: swW - knob - 2,
+          knobMix: Math.round((swW - knob) / 2)
+        };
+      }
+
+      function showConnectForm(initialError) {
+        switchesMount.style.display = 'none';
+        connectionBanner.style.display = 'none';
+        connectMount.style.display = 'block';
+        const stored = ObsClickConnect.loadStoredCreds();
+        ObsClickConnect.renderConnectForm(connectMount, stored, {
+          initialError: initialError || '',
+          onSubmit: async (creds) => {
+            await ws.connect(creds);
+            ObsClickConnect.saveCreds(creds);
+          }
+        });
+      }
+
+      function createSwitchControl(state, title, onClick) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'switch ' + state;
+        btn.title = title;
+        btn.disabled = state === 'missing';
+        btn.setAttribute('aria-label', title);
+
+        const knob = document.createElement('span');
+        knob.className = 'knob';
+        btn.appendChild(knob);
+
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          onClick();
+        });
+        return btn;
+      }
+
+      function describeSwitchTooltip(sw, state, info) {
+        const parts = [];
+        if (info.isAB) {
+          if (info.summaryA) parts.push('LIGADO mostra: ' + info.summaryA);
+          if (info.summaryB) parts.push('LIGADO oculta: ' + info.summaryB);
+        } else {
+          parts.push(info.summaryA || info.displayName);
+          if (info.singleSceneName) parts.push('Cena: ' + info.singleSceneName);
+          else if ((sw.activate || []).length === 1 && sw.activate[0].mode === 'all') parts.push('Todas as cenas');
+        }
+
+        if (state === 'missing') parts.push('Fonte não encontrada');
+        else if (state === 'on') parts.push(info.isAB ? 'Estado: A ativo / B oculto' : 'Visível');
+        else if (state === 'off') parts.push(info.isAB ? 'Estado: A oculto / B ativo' : 'Oculta');
+        else if (state === 'mixed') parts.push('Estado misto (clique para ativar)');
+        return parts.join(' • ');
+      }
+
+      function renderSwitchRow(sw) {
+        const state = model.getSwitchState(sw);
+        const info = model.getSwitchDisplayInfo(sw);
+        const tooltip = describeSwitchTooltip(sw, state, info);
+
+        const row = document.createElement('div');
+        row.className = 'switch-row' + (state === 'missing' ? ' missing' : '');
+        row.title = tooltip;
+
+        const switchInfo = document.createElement('div');
+        switchInfo.className = 'switch-info';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'switch-name';
+        nameEl.textContent = info.displayName;
+        switchInfo.appendChild(nameEl);
+
+        if (info.isAB) {
+          const abBadge = document.createElement('span');
+          abBadge.className = 'badge-ab';
+          abBadge.textContent = 'A↔B';
+          abBadge.title = 'Interruptor reversível A ↔ B';
+          switchInfo.appendChild(abBadge);
+        } else if (info.singleSceneName) {
+          const badge = document.createElement('span');
+          badge.className = 'scene-badge';
+          badge.textContent = info.singleSceneName;
+          badge.title = 'Cena específica: ' + info.singleSceneName;
+          switchInfo.appendChild(badge);
+        }
+
+        if (state === 'missing') {
+          const miss = document.createElement('span');
+          miss.className = 'missing-tag';
+          miss.textContent = 'não encontrada';
+          switchInfo.appendChild(miss);
+        }
+
+        const swBtn = createSwitchControl(state, tooltip, () => {
+          model.toggleSwitch(sw).catch((e) => console.error(e));
+        });
+
+        row.appendChild(switchInfo);
+        row.appendChild(swBtn);
+        return row;
+      }
+
+      function renderFolderBlock(folder, layoutInfo) {
+        const block = document.createElement('div');
+        block.className = 'folder-block';
+
+        let collapsed = ObsClickStore.isFolderCollapsed(currentCollection, folder.id);
+        const fState = model.getFolderState(folder);
+
+        const header = document.createElement('div');
+        header.className = 'folder-header';
+
+        const left = document.createElement('div');
+        left.className = 'folder-header-left';
+
+        const caret = document.createElement('span');
+        caret.className = 'folder-caret';
+        caret.textContent = collapsed ? '▸' : '▾';
+
+        const icon = document.createElement('span');
+        icon.className = 'folder-icon';
+        icon.textContent = '📁';
+
+        const title = document.createElement('span');
+        title.className = 'folder-title';
+        title.textContent = folder.label || 'Pasta';
+
+        left.appendChild(caret);
+        left.appendChild(icon);
+        left.appendChild(title);
+
+        const ui = (config && config.ui) || { density: 'compact', autoFit: false };
+        const childrenWrap = document.createElement('div');
+        const densityClass = ui.autoFit ? 'd-autofit' : ('d-' + (ui.density || 'compact'));
+        childrenWrap.className = 'folder-children switch-grid ' + densityClass + (collapsed ? ' collapsed' : '');
+        if (ui.autoFit && layoutInfo) {
+          childrenWrap.style.gridTemplateColumns = `repeat(${layoutInfo.cols}, minmax(0, 1fr))`;
+        }
+
+        left.addEventListener('click', () => {
+          collapsed = !collapsed;
+          ObsClickStore.setFolderCollapsed(currentCollection, folder.id, collapsed);
+          caret.textContent = collapsed ? '▸' : '▾';
+          childrenWrap.classList.toggle('collapsed', collapsed);
+          if (!collapsed) applyResponsiveStacking();
+        });
+
+        const masterTitle = fState === 'missing'
+          ? 'Nenhuma fonte ativa nesta pasta'
+          : (fState === 'on' ? 'Desligar todas da pasta' : 'Ligar todas da pasta');
+        const masterBtn = createSwitchControl(fState, masterTitle, () => {
+          model.toggleFolder(folder).catch((e) => console.error(e));
+        });
+
+        header.appendChild(left);
+        header.appendChild(masterBtn);
+        block.appendChild(header);
+
+        for (const ch of folder.children || []) {
+          childrenWrap.appendChild(renderSwitchRow(ch));
+        }
+        block.appendChild(childrenWrap);
+        return block;
+      }
+
+      function applyResponsiveStacking() {
+        const rows = switchesMount.querySelectorAll('.switch-row');
+        for (const row of rows) {
+          row.classList.remove('stacked', 'stacked-tight');
+          const h = row.clientHeight;
+          if (h < 44) continue;
+          const nameEl = row.querySelector('.switch-name');
+          const infoEl = row.querySelector('.switch-info');
+          const overflows = (nameEl && nameEl.scrollWidth > nameEl.clientWidth + 1)
+            || (infoEl && infoEl.scrollWidth > infoEl.clientWidth + 1)
+            || (row.scrollWidth > row.clientWidth + 1);
+          if (overflows) {
+            row.classList.add('stacked');
+            if (h < 60) row.classList.add('stacked-tight');
+          }
+        }
+
+        const headers = switchesMount.querySelectorAll('.folder-header');
+        for (const hdr of headers) {
+          hdr.classList.remove('stacked', 'stacked-tight');
+          const h = hdr.clientHeight;
+          if (h < 52) continue;
+          const titleEl = hdr.querySelector('.folder-title');
+          const leftEl = hdr.querySelector('.folder-header-left');
+          const overflows = (titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1)
+            || (leftEl && leftEl.scrollWidth > leftEl.clientWidth + 1)
+            || (hdr.scrollWidth > hdr.clientWidth + 1);
+          if (overflows) {
+            hdr.classList.add('stacked');
+            if (h < 64) hdr.classList.add('stacked-tight');
+          }
+        }
+      }
+
+      function clearAutoFitVars() {
+        switchesMount.style.gridTemplateColumns = '';
+        switchesMount.style.removeProperty('--af-h');
+        switchesMount.style.removeProperty('--af-fs');
+        switchesMount.style.removeProperty('--af-sw-w');
+        switchesMount.style.removeProperty('--af-sw-h');
+        switchesMount.style.removeProperty('--af-knob');
+        switchesMount.style.removeProperty('--af-knob-on');
+        switchesMount.style.removeProperty('--af-knob-mix');
+      }
+
+      function renderPanel() {
+        switchesMount.innerHTML = '';
+        syncDensityPill();
+
+        if (ws.status !== 'connected') {
+          switchesMount.style.display = 'none';
+          return;
+        }
+        connectMount.style.display = 'none';
+        switchesMount.style.display = 'grid';
+
+        const ui = (config && config.ui) || { density: 'compact', autoFit: false };
+        clearAutoFitVars();
+
+        if (!config.items || config.items.length === 0) {
+          switchesMount.className = 'switch-grid d-' + (ui.density || 'compact');
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.style.gridColumn = '1 / -1';
+          empty.textContent = 'Nenhum botão configurado nesta coleção. Clique na engrenagem acima para adicionar fontes.';
+          switchesMount.appendChild(empty);
+          return;
+        }
+
+        let layoutInfo = null;
+        if (ui.autoFit) {
+          switchesMount.className = 'switch-grid d-autofit';
+          layoutInfo = computeAutoFitLayout();
+          switchesMount.style.gridTemplateColumns = `repeat(${layoutInfo.cols}, minmax(0, 1fr))`;
+          switchesMount.style.setProperty('--af-h', layoutInfo.baseH + 'px');
+          switchesMount.style.setProperty('--af-fs', layoutInfo.fontSize + 'px');
+          switchesMount.style.setProperty('--af-sw-w', layoutInfo.swW + 'px');
+          switchesMount.style.setProperty('--af-sw-h', layoutInfo.swH + 'px');
+          switchesMount.style.setProperty('--af-knob', layoutInfo.knob + 'px');
+          switchesMount.style.setProperty('--af-knob-on', layoutInfo.knobOn + 'px');
+          switchesMount.style.setProperty('--af-knob-mix', layoutInfo.knobMix + 'px');
+        } else {
+          switchesMount.className = 'switch-grid d-' + (ui.density || 'compact');
+        }
+
+        for (const item of config.items) {
+          if (item.type === 'folder') {
+            switchesMount.appendChild(renderFolderBlock(item, layoutInfo));
+          } else if (item.type === 'switch') {
+            switchesMount.appendChild(renderSwitchRow(item));
+          }
+        }
+
+        applyResponsiveStacking();
+        if (typeof requestAnimationFrame !== 'undefined') {
+          requestAnimationFrame(applyResponsiveStacking);
+        }
+      }
+
+      async function runSyncSlide() {
+        if (syncInFlight) {
+          syncPending = true;
+          return;
+        }
+        syncInFlight = true;
+        try {
+          await model.syncSlide(config);
+        } catch (e) {
+          console.error('syncSlide erro:', e);
+        } finally {
+          syncInFlight = false;
+          if (syncPending) {
+            syncPending = false;
+            runSyncSlide();
+          }
+        }
+      }
+
+      async function reloadConfigAndRender() {
+        const loaded = await ObsClickStore.loadConfig(ws);
+        currentCollection = loaded.collection;
+        config = loaded.config;
+        ObsClickStore.saveLocalUi(currentCollection, config.ui);
+        collectionEl.textContent = currentCollection ? '• ' + currentCollection : '';
+        renderPanel();
+        runSyncSlide();
+      }
+
+      async function loadAllForSession() {
+        await model.detectCapabilities();
+        const loaded = await ObsClickStore.loadConfig(ws);
+        currentCollection = loaded.collection;
+        config = loaded.config;
+        ObsClickStore.saveLocalUi(currentCollection, config.ui);
+        collectionEl.textContent = currentCollection ? '• ' + currentCollection : '';
+        await model.rebuild();
+        await runSyncSlide();
+        renderPanel();
+      }
+
+      model.onChange((reason) => {
+        renderPanel();
+        if (reason === 'rebuild') {
+          runSyncSlide();
+        }
+      });
+
+      ws.on('CurrentSceneCollectionChanged', () => {
+        loadAllForSession().catch((e) => console.error(e));
+      });
+
+      // Correção: obsws.js já entrega eventData diretamente no callback
+      ws.on('CustomEvent', (ev) => {
+        const d = (ev && ev.app) ? ev : (ev && ev.eventData);
+        if (d && d.app === 'obs-click' && d.type === 'config-updated') {
+          if (d.closeConfig) closeConfigPopup();
+          reloadConfigAndRender().catch((e) => console.error(e));
+        }
+      });
+
+      // Canal redundante imediato caso config.html salve na mesma origem
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === ObsClickStore.LAST_SAVE_KEY) {
+          try {
+            const payload = ev.newValue ? JSON.parse(ev.newValue) : null;
+            if (payload && payload.closeConfig) closeConfigPopup();
+          } catch (_) {}
+          if (ws.status === 'connected') {
+            reloadConfigAndRender().catch((e) => console.error(e));
+          }
+        }
+      });
+
+      window.addEventListener('message', (ev) => {
+        const d = ev && ev.data;
+        if (d && d.app === 'obs-click' && d.type === 'close-config') {
+          closeConfigPopup();
+        }
+      });
+
+      function scheduleLayoutResize() {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          resizeTimer = null;
+          if (config && config.ui && config.ui.autoFit) {
+            renderPanel();
+          } else {
+            applyResponsiveStacking();
+          }
+        }, 40);
+      }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(scheduleLayoutResize);
+        ro.observe(dockMain);
+      }
+      window.addEventListener('resize', scheduleLayoutResize);
+
+      ws.onStatus((status, err) => {
+        statusDot.className = 'status-dot ' + status;
+        statusDot.title = STATUS_LABELS[status] || status;
+
+        if (status === 'connected') {
+          connectionBanner.style.display = 'none';
+          connectMount.style.display = 'none';
+          loadAllForSession().catch((e) => console.error(e));
+        } else if (status === 'auth_error') {
+          showConnectForm(err || 'Senha incorreta');
+        } else if (status === 'disconnected' || status === 'connecting') {
+          const creds = ws.creds || ObsClickConnect.loadStoredCreds();
+          if (!creds) {
+            showConnectForm('');
+          } else if (connectMount.style.display !== 'block') {
+            connectionBanner.innerHTML = '';
+            connectionBanner.style.display = 'flex';
+            const txt = document.createElement('div');
+            txt.textContent = status === 'connecting'
+              ? 'Conectando ao OBS...'
+              : 'OBS desconectado. Tentando reconectar...';
+            const acts = document.createElement('div');
+            acts.className = 'banner-actions';
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.textContent = 'Alterar conexão';
+            editBtn.addEventListener('click', () => showConnectForm(''));
+            acts.appendChild(editBtn);
+            connectionBanner.appendChild(txt);
+            connectionBanner.appendChild(acts);
+            renderPanel();
+          }
+        }
+      });
+
+      const initialCreds = ObsClickConnect.loadStoredCreds();
+      if (initialCreds) {
+        ws.connect(initialCreds).catch(() => {});
+      } else {
+        showConnectForm('');
+      }
+    })();
+  </script>
+</body>
+</html>

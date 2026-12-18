@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OBS Click — Configurações</title>
+  <link rel="stylesheet" href="css/theme.css">
+</head>
+<body class="config-body">
+  <header class="config-topbar">
+    <div class="config-brand">
+      <div class="logo-frame" title="OBS Click Plugin">
+        <img src="assets/logo.jpg" alt="OBS Click Plugin">
+      </div>
+      <div>
+        <div class="row-wrap" style="gap:6px;">
+          <span id="statusDot" class="status-dot disconnected" title="Desconectado"></span>
+          <h1>OBS Click — Configurações</h1>
+        </div>
+        <div class="row-wrap" style="margin-top:4px; gap:6px;">
+          <span id="collectionBadge" class="cfg-mode-badge" style="display:none;"></span>
+          <span id="obsVerBadge" class="cfg-mode-badge" style="display:none;"></span>
+        </div>
+      </div>
+    </div>
+    <div class="row-wrap">
+      <button id="toggleConnBtn" type="button">Conexão</button>
+    </div>
+  </header>
+
+  <div id="connectMount" style="display:none;"></div>
+  <div id="wsVersionWarn" class="banner warn" style="display:none;">
+    O efeito Deslizar requer obs-websocket 5.6+ (OBS 30.2+ / 33). O recurso foi desativado nesta sessão porque <code>SetSceneItemPrivateSettings</code> não está disponível.
+  </div>
+
+  <div id="configSections" style="display:none; flex-direction:column; gap:10px;">
+    <!-- Aparência + Deslizar -->
+    <div class="two-col-cards">
+      <section class="card">
+        <div class="card-title">
+          <span>Aparência e Adensamento do Painel</span>
+        </div>
+        <div class="row-wrap">
+          <label class="density-radio-chip">
+            <input type="radio" name="uiDensity" value="compact">
+            <span>Compacto (P)</span>
+          </label>
+          <label class="density-radio-chip">
+            <input type="radio" name="uiDensity" value="medium">
+            <span>Médio (M)</span>
+          </label>
+          <label class="density-radio-chip">
+            <input type="radio" name="uiDensity" value="large">
+            <span>Grande (G)</span>
+          </label>
+        </div>
+        <label class="checkbox-label" style="margin-top:2px;">
+          <input id="uiAutoFit" type="checkbox">
+          <span><b>Ajustar ao tamanho da janela</b> <span style="color:var(--text-muted);">(grade dinâmica largura + altura)</span></span>
+        </label>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>Efeito Deslizar (Mostrar / Ocultar)</span>
+        </div>
+        <div class="row-wrap">
+          <label class="checkbox-label">
+            <input id="slideEnabled" type="checkbox">
+            <span>Aplicar efeito Deslizar nas fontes</span>
+          </label>
+          <label class="row-wrap" style="gap:5px;">
+            <span style="color:var(--text-muted);">Duração (ms):</span>
+            <input id="slideDuration" type="number" min="50" max="2000" step="10" value="300" style="width:74px;">
+          </label>
+        </div>
+        <div style="font-size:11px; color:var(--text-muted);">
+          Primeira palavra = mostrar, segunda = ocultar. Aplica o Deslizar somente nas fontes que não possuem transição definida manualmente direto no OBS. Requer <code>obs-click.lua</code> em <b>Ferramentas &gt; Scripts</b>.
+        </div>
+      </section>
+    </div>
+
+    <!-- Editor: Adicionar ou Editar Botão (Conjuntos A e B) -->
+    <section id="editorCard" class="card">
+      <div class="card-title">
+        <div class="row-wrap" style="gap:8px;">
+          <span id="editorTitle">Adicionar novo botão</span>
+          <span id="editingPill" class="editing-pill" style="display:none;">Modo Edição</span>
+        </div>
+        <button id="cancelEditBtn" type="button" style="display:none;">Cancelar edição</button>
+      </div>
+
+      <div class="two-col-cards">
+        <div class="field-col">
+          <label for="editorLabel">Apelido no painel (opcional para 1 fonte; recomendado para A↔B)</label>
+          <input id="editorLabel" type="text" placeholder="Ex: Câmera A ↔ Slides (vazio = automático)">
+        </div>
+        <div class="field-col">
+          <label for="sceneSelect">Filtrar fontes por cena</label>
+          <select id="sceneSelect"></select>
+        </div>
+      </div>
+
+      <div class="add-grid">
+        <div class="field-col" style="gap:5px;">
+          <label>1. Escolha uma fonte desta cena</label>
+          <div id="sourcePickerList" class="source-picker-list"></div>
+        </div>
+
+        <div class="field-col" style="gap:7px;">
+          <div class="field-col" style="gap:4px;">
+            <label>2. Escopo e Deslizar desta fonte</label>
+            <label class="radio-label">
+              <input type="radio" name="addMode" value="all" checked>
+              <span>Todas as cenas em que ela aparece</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="addMode" value="scene">
+              <span id="sceneModeLabel">Somente nesta cena</span>
+            </label>
+          </div>
+
+          <div class="field-col">
+            <label for="addDirection">Direção do Deslizar</label>
+            <select id="addDirection">
+              <option value="lr">Esquerda &gt; Direita</option>
+              <option value="rl">Direita &gt; Esquerda</option>
+              <option value="tb">Cima &gt; Baixo</option>
+              <option value="bt">Baixo &gt; Cima</option>
+              <option value="none">Sem efeito</option>
+            </select>
+          </div>
+
+          <div class="row-wrap" style="margin-top:2px;">
+            <button id="addToABtn" type="button" class="primary" disabled>+ Em ATIVAR (A)</button>
+            <button id="addToBBtn" type="button" class="warn-outline" disabled>+ Em DESATIVAR (B)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conjuntos A e B em construção/edição -->
+      <div class="sets-grid">
+        <div class="set-box set-a">
+          <div class="set-box-title">Conjunto A — Mostrar quando LIGADO (ocultar quando desligado)</div>
+          <div id="draftListA" class="target-chip-list"></div>
+        </div>
+        <div class="set-box set-b">
+          <div class="set-box-title">Conjunto B — Ocultar quando LIGADO (mostrar quando desligado) <span style="font-weight:normal; color:var(--text-muted);">(opcional)</span></div>
+          <div id="draftListB" class="target-chip-list"></div>
+        </div>
+      </div>
+
+      <div id="editorError" class="banner err" style="display:none;"></div>
+
+      <div class="row-wrap">
+        <button id="editorSubmitBtn" type="button" class="primary">Adicionar botão à lista</button>
+        <span style="font-size:11px; color:var(--text-muted);">Dica: para um botão simples de 1 fonte, basta selecioná-la acima e clicar direto em "Adicionar botão à lista".</span>
+      </div>
+    </section>
+
+    <!-- Lista de Botões e Pastas -->
+    <section class="card">
+      <div class="card-title">
+        <span>Botões no painel (clique em ✎ Editar para alterar fontes, apelido ou direções)</span>
+        <span style="font-size:11px; font-weight:normal; color:var(--text-muted);">Arraste pela alça ⋮⋮ para reordenar ou mover para pastas</span>
+      </div>
+
+      <div class="items-toolbar">
+        <div class="row-wrap">
+          <button id="groupBtn" type="button" disabled>Agrupar selecionados em pasta</button>
+          <span id="selectionHint" style="font-size:11px; color:var(--text-muted);">Marque 2 ou mais botões soltos para agrupar</span>
+        </div>
+      </div>
+
+      <div id="groupPrompt" class="inline-group-prompt" style="display:none;">
+        <span style="font-size:11px;">Nome da pasta:</span>
+        <input id="groupNameInput" type="text" placeholder="Ex: Câmeras" style="width:180px;">
+        <button id="groupConfirmBtn" type="button" class="primary">Criar pasta</button>
+        <button id="groupCancelBtn" type="button">Cancelar</button>
+      </div>
+
+      <div id="itemsList" class="config-items-list"></div>
+    </section>
+
+    <!-- Barra Salvar -->
+    <div class="save-bar">
+      <div>
+        <span id="dirtyBadge" class="unsaved-pill" style="display:none;">● Alterações não salvas</span>
+        <span id="savedBadge" class="saved-pill" style="display:none;"></span>
+        <span id="saveError" style="font-size:11px; color:var(--danger); display:none;"></span>
+      </div>
+      <div class="row-wrap">
+        <button id="reloadBtn" type="button">Descartar alterações</button>
+        <button id="saveBtn" type="button" class="primary">Salvar configurações</button>
+        <button id="saveCloseBtn" type="button" class="success">Salvar e fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/sha256.js"></script>
+  <script src="js/obsws.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/connect.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const DIRECTIONS = [
+        { value: 'lr', label: 'Esquerda > Direita' },
+        { value: 'rl', label: 'Direita > Esquerda' },
+        { value: 'tb', label: 'Cima > Baixo' },
+        { value: 'bt', label: 'Baixo > Cima' },
+        { value: 'none', label: 'Sem efeito' }
+      ];
+
+      const statusDot = document.getElementById('statusDot');
+      const collectionBadge = document.getElementById('collectionBadge');
+      const obsVerBadge = document.getElementById('obsVerBadge');
+      const toggleConnBtn = document.getElementById('toggleConnBtn');
+      const connectMount = document.getElementById('connectMount');
+      const wsVersionWarn = document.getElementById('wsVersionWarn');
+      const configSections = document.getElementById('configSections');
+
+      const uiDensityRadios = Array.from(document.querySelectorAll('input[name="uiDensity"]'));
+      const uiAutoFitEl = document.getElementById('uiAutoFit');
+      const slideEnabledEl = document.getElementById('slideEnabled');
+      const slideDurationEl = document.getElementById('slideDuration');
+
+      const editorCard = document.getElementById('editorCard');
+      const editorTitle = document.getElementById('editorTitle');
+      const editingPill = document.getElementById('editingPill');
+      const cancelEditBtn = document.getElementById('cancelEditBtn');
+      const editorLabelEl = document.getElementById('editorLabel');
+      const sceneSelect = document.getElementById('sceneSelect');
+      const sourcePickerList = document.getElementById('sourcePickerList');
+      const sceneModeLabel = document.getElementById('sceneModeLabel');
+      const addDirectionEl = document.getElementById('addDirection');
+      const addToABtn = document.getElementById('addToABtn');
+      const addToBBtn = document.getElementById('addToBBtn');
+      const draftListA = document.getElementById('draftListA');
+      const draftListB = document.getElementById('draftListB');
+      const editorError = document.getElementById('editorError');
+      const editorSubmitBtn = document.getElementById('editorSubmitBtn');
+
+      const groupBtn = document.getElementById('groupBtn');
+      const selectionHint = document.getElementById('selectionHint');
+      const groupPrompt = document.getElementById('groupPrompt');
+      const groupNameInput = document.getElementById('groupNameInput');
+      const groupConfirmBtn = document.getElementById('groupConfirmBtn');
+      const groupCancelBtn = document.getElementById('groupCancelBtn');
+      const itemsList = document.getElementById('itemsList');
+
+      const dirtyBadge = document.getElementById('dirtyBadge');
+      const savedBadge = document.getElementById('savedBadge');
+      const saveError = document.getElementById('saveError');
+      const reloadBtn = document.getElementById('reloadBtn');
+      const saveBtn = document.getElementById('saveBtn');
+      const saveCloseBtn = document.getElementById('saveCloseBtn');
+
+      const ws = new ObsWsClient();
+      const model = new ObsClickModel(ws);
+
+      let currentCollection = '';
+      let draft = ObsClickStore.defaultConfig();
+      let dirty = false;
+      let connFormVisible = false;
+      let selectedSceneUuid = '';
+      let selectedSource = null;
+      let selectedIds = new Set();
+      let dragState = null;
+
+      // Estado do editor (criar ou editar botão)
+      let editingId = null;
+      let editorA = [];
+      let editorB = [];
+
+      function cloneTarget(t) {
+        return {
+          sourceUuid: t.sourceUuid,
+          sourceName: t.sourceName || '',
+          mode: t.mode === 'scene' ? 'scene' : 'all',
+          sceneUuid: t.mode === 'scene' ? (t.sceneUuid || '') : '',
+          sceneName: t.mode === 'scene' ? (t.sceneName || '') : '',
+          direction: t.direction || 'lr'
+        };
+      }
+
+      function markDirty(isDirty) {
+        dirty = isDirty;
+        dirtyBadge.style.display = dirty ? 'inline' : 'none';
+        if (dirty) savedBadge.style.display = 'none';
+        saveError.style.display = 'none';
+      }
+
+      function showEditorError(msg) {
+        if (!msg) {
+          editorError.style.display = 'none';
+          editorError.textContent = '';
+        } else {
+          editorError.style.display = 'flex';
+          editorError.textContent = msg;
+        }
+      }
+
+      function renderConnectCard(forceOpen, initialError) {
+        connFormVisible = Boolean(forceOpen);
+        connectMount.style.display = connFormVisible ? 'block' : 'none';
+        if (!connFormVisible) return;
+
+        const stored = ObsClickConnect.loadStoredCreds();
+        ObsClickConnect.renderConnectForm(connectMount, stored, {
+          initialError: initialError || '',
+          onCancel: ws.status === 'connected' ? () => renderConnectCard(false) : null,
+          onSubmit: async (creds) => {
+            await ws.connect(creds);
+            ObsClickConnect.saveCreds(creds);
+            renderConnectCard(false);
+          }
+        });
+      }
+
+      toggleConnBtn.addEventListener('click', () => {
+        renderConnectCard(!connFormVisible, '');
+      });
+
+      function updateGroupToolbar() {
+        const topSwitchIds = new Set(draft.items.filter((i) => i.type === 'switch').map((i) => i.id));
+        for (const id of Array.from(selectedIds)) {
+          if (!topSwitchIds.has(id)) selectedIds.delete(id);
+        }
+        const count = selectedIds.size;
+        groupBtn.disabled = count < 2;
+        selectionHint.textContent = count > 0
+          ? `${count} selecionado(s)${count < 2 ? ' (marque pelo menos 2)' : ''}`
+          : 'Marque 2 ou mais botões soltos para agrupar';
+      }
+
+      function renderScenePicker() {
+        const scenes = model.scenes || [];
+        const prev = selectedSceneUuid;
+        sceneSelect.innerHTML = '';
+
+        if (scenes.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'Nenhuma cena encontrada';
+          sceneSelect.appendChild(opt);
+          selectedSceneUuid = '';
+          renderSourcePicker();
+          return;
+        }
+
+        let foundPrev = false;
+        for (const s of scenes) {
+          const opt = document.createElement('option');
+          opt.value = s.sceneUuid;
+          opt.textContent = s.sceneName;
+          if (s.sceneUuid === prev) foundPrev = true;
+          sceneSelect.appendChild(opt);
+        }
+
+        selectedSceneUuid = foundPrev ? prev : scenes[0].sceneUuid;
+        sceneSelect.value = selectedSceneUuid;
+        renderSourcePicker();
+      }
+
+      function renderSourcePicker() {
+        const scene = (model.scenes || []).find((s) => s.sceneUuid === selectedSceneUuid);
+        sceneModeLabel.textContent = scene
+          ? `Somente nesta cena (${scene.sceneName})`
+          : 'Somente nesta cena';
+
+        sourcePickerList.innerHTML = '';
+        selectedSource = null;
+        addToABtn.disabled = true;
+        addToBBtn.disabled = true;
+
+        if (!scene || !scene.items || scene.items.length === 0) {
+          const empty = document.createElement('div');
+          empty.style.padding = '8px';
+          empty.style.color = 'var(--text-muted)';
+          empty.textContent = 'Esta cena não possui fontes.';
+          sourcePickerList.appendChild(empty);
+          return;
+        }
+
+        for (const item of scene.items) {
+          const entry = item.entry;
+          const row = document.createElement('div');
+          row.className = 'source-pick-item' + (item.inGroup ? ' in-group' : '');
+
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = (item.inGroup ? '↳ ' : '') + entry.sourceName;
+          row.appendChild(nameSpan);
+
+          if (entry.isGroup) {
+            const tag = document.createElement('span');
+            tag.className = 'source-group-tag';
+            tag.textContent = 'Grupo';
+            row.appendChild(tag);
+          } else if (item.inGroup) {
+            const tag = document.createElement('span');
+            tag.className = 'source-group-tag';
+            tag.textContent = item.groupName;
+            row.appendChild(tag);
+          }
+
+          row.addEventListener('click', () => {
+            for (const el of sourcePickerList.querySelectorAll('.source-pick-item.selected')) {
+              el.classList.remove('selected');
+            }
+            row.classList.add('selected');
+            selectedSource = {
+              sourceUuid: entry.sourceUuid,
+              sourceName: entry.sourceName
+            };
+            addToABtn.disabled = false;
+            addToBBtn.disabled = false;
+            showEditorError('');
+          });
+
+          sourcePickerList.appendChild(row);
+        }
+      }
+
+      sceneSelect.addEventListener('change', () => {
+        selectedSceneUuid = sceneSelect.value;
+        showEditorError('');
+        renderSourcePicker();
+      });
+
+      function createDirectionSelect(currentDir, onChange) {
+        const sel = document.createElement('select');
+        for (const d of DIRECTIONS) {
+          const opt = document.createElement('option');
+          opt.value = d.value;
+          opt.textContent = d.label;
+          sel.appendChild(opt);
+        }
+        sel.value = currentDir || 'lr';
+        sel.addEventListener('change', () => onChange(sel.value));
+        return sel;
+      }
+
+      function buildCurrentPickedTarget() {
+        if (!selectedSource) return null;
+        const modeEl = document.querySelector('input[name="addMode"]:checked');
+        const mode = modeEl ? modeEl.value : 'all';
+        const scene = (model.scenes || []).find((s) => s.sceneUuid === selectedSceneUuid);
+        return {
+          sourceUuid: selectedSource.sourceUuid,
+          sourceName: selectedSource.sourceName,
+          mode,
+          sceneUuid: mode === 'scene' && scene ? scene.sceneUuid : '',
+          sceneName: mode === 'scene' && scene ? scene.sceneName : '',
+          direction: addDirectionEl.value
+        };
+      }
+
+      function sameTarget(a, b) {
+        if (a.sourceUuid !== b.sourceUuid || a.mode !== b.mode) return false;
+        if (a.mode === 'scene') return a.sceneUuid === b.sceneUuid;
+        return true;
+      }
+
+      function addTargetToSet(setName) {
+        const t = buildCurrentPickedTarget();
+        if (!t) return;
+        const dupInA = editorA.some((x) => sameTarget(x, t));
+        const dupInB = editorB.some((x) => sameTarget(x, t));
+        if (dupInA || dupInB) {
+          showEditorError(`A fonte "${t.sourceName}" (${t.mode === 'scene' ? t.sceneName : 'Todas as cenas'}) já está em ${dupInA ? 'ATIVAR (A)' : 'DESATIVAR (B)'} deste botão.`);
+          return;
+        }
+        if (setName === 'A') editorA.push(t);
+        else editorB.push(t);
+        showEditorError('');
+        renderEditorSets();
+      }
+
+      addToABtn.addEventListener('click', () => addTargetToSet('A'));
+      addToBBtn.addEventListener('click', () => addTargetToSet('B'));
+
+      function renderSetChips(container, list, emptyMsg) {
+        container.innerHTML = '';
+        if (list.length === 0) {
+          const empty = document.createElement('div');
+          empty.style.fontSize = '11px';
+          empty.style.color = 'var(--text-muted)';
+          empty.style.fontStyle = 'italic';
+          empty.textContent = emptyMsg;
+          container.appendChild(empty);
+          return;
+        }
+
+        list.forEach((t, idx) => {
+          const live = model.refreshTargetNames(t);
+          const chip = document.createElement('div');
+          chip.className = 'target-chip';
+
+          const info = document.createElement('div');
+          info.className = 'target-chip-info';
+
+          const nm = document.createElement('span');
+          nm.className = 'target-chip-name';
+          nm.textContent = live.sourceName;
+          info.appendChild(nm);
+
+          const scope = document.createElement('span');
+          scope.className = 'cfg-mode-badge';
+          scope.textContent = t.mode === 'scene' ? live.sceneName : 'Todas';
+          info.appendChild(scope);
+
+          chip.appendChild(info);
+
+          const dirSel = createDirectionSelect(t.direction, (val) => {
+            t.direction = val;
+          });
+          dirSel.style.fontSize = '11px';
+          dirSel.style.padding = '2px 4px';
+          chip.appendChild(dirSel);
+
+          const rem = document.createElement('button');
+          rem.type = 'button';
+          rem.className = 'danger';
+          rem.textContent = '✕';
+          rem.title = 'Remover deste conjunto';
+          rem.addEventListener('click', () => {
+            list.splice(idx, 1);
+            renderEditorSets();
+          });
+          chip.appendChild(rem);
+
+          container.appendChild(chip);
+        });
+      }
+
+      function renderEditorSets() {
+        renderSetChips(draftListA, editorA, 'Nenhuma fonte em ATIVAR (A)');
+        renderSetChips(draftListB, editorB, 'Nenhuma fonte em DESATIVAR (B)');
+      }
+
+      function resetEditor() {
+        editingId = null;
+        editorA = [];
+        editorB = [];
+        editorLabelEl.value = '';
+        editorCard.classList.remove('editing');
+        editingPill.style.display = 'none';
+        cancelEditBtn.style.display = 'none';
+        editorTitle.textContent = 'Adicionar novo botão';
+        editorSubmitBtn.textContent = 'Adicionar botão à lista';
+        showEditorError('');
+        renderEditorSets();
+        renderItemsList();
+      }
+
+      function findSwitchById(id) {
+        for (const it of draft.items) {
+          if (it.type === 'switch' && it.id === id) return it;
+          if (it.type === 'folder') {
+            for (const ch of it.children) {
+              if (ch.id === id) return ch;
+            }
+          }
+        }
+        return null;
+      }
+
+      function startEditSwitch(sw) {
+        editingId = sw.id;
+        editorA = (sw.activate || []).map(cloneTarget);
+        editorB = (sw.deactivate || []).map(cloneTarget);
+        editorLabelEl.value = sw.label || '';
+
+        const info = model.getSwitchDisplayInfo(sw);
+        editorCard.classList.add('editing');
+        editingPill.style.display = 'inline-block';
+        cancelEditBtn.style.display = 'inline-block';
+        editorTitle.textContent = 'Editando botão: ' + info.displayName;
+        editorSubmitBtn.textContent = 'Atualizar botão';
+        showEditorError('');
+        renderEditorSets();
+        renderItemsList();
+        editorCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      cancelEditBtn.addEventListener('click', resetEditor);
+
+      editorSubmitBtn.addEventListener('click', () => {
+        // Atalho ergonômico: se A e B estão vazios mas uma fonte está selecionada, adiciona-a em A automaticamente
+        if (!editingId && editorA.length === 0 && editorB.length === 0 && selectedSource) {
+          const t = buildCurrentPickedTarget();
+          if (t) editorA.push(t);
+        }
+
+        if (editorA.length === 0 && editorB.length === 0) {
+          showEditorError('Adicione pelo menos uma fonte ao Conjunto A (Ativar) ou ao Conjunto B (Desativar).');
+          return;
+        }
+
+        const label = editorLabelEl.value.trim();
+
+        if (editingId) {
+          const existing = findSwitchById(editingId);
+          if (existing) {
+            existing.label = label;
+            existing.activate = editorA.map(cloneTarget);
+            existing.deactivate = editorB.map(cloneTarget);
+          }
+          markDirty(true);
+          resetEditor();
+          return;
+        }
+
+        const newSwitch = {
+          type: 'switch',
+          id: ObsClickStore.newId('sw'),
+          label,
+          activate: editorA.map(cloneTarget),
+          deactivate: editorB.map(cloneTarget)
+        };
+        draft.items.push(newSwitch);
+        markDirty(true);
+        resetEditor();
+      });
+
+      // Aparência e Slide handlers
+      for (const r of uiDensityRadios) {
+        r.addEventListener('change', () => {
+          if (r.checked) {
+            draft.ui.density = r.value;
+            markDirty(true);
+          }
+        });
+      }
+
+      uiAutoFitEl.addEventListener('change', () => {
+        draft.ui.autoFit = uiAutoFitEl.checked;
+        markDirty(true);
+      });
+
+      slideEnabledEl.addEventListener('change', () => {
+        draft.slide.enabled = slideEnabledEl.checked;
+        markDirty(true);
+      });
+
+      slideDurationEl.addEventListener('change', () => {
+        const val = Math.max(50, Math.min(2000, Number(slideDurationEl.value) || 300));
+        slideDurationEl.value = String(val);
+        draft.slide.durationMs = val;
+        markDirty(true);
+      });
+
+      // Agrupar em pasta
+      groupBtn.addEventListener('click', () => {
+        if (selectedIds.size < 2) return;
+        groupPrompt.style.display = 'flex';
+        groupNameInput.value = '';
+        groupNameInput.focus();
+      });
+
+      groupCancelBtn.addEventListener('click', () => {
+        groupPrompt.style.display = 'none';
+      });
+
+      function confirmGroupCreation() {
+        const name = groupNameInput.value.trim() || 'Pasta';
+        const children = [];
+        const remaining = [];
+        let insertIndex = -1;
+
+        for (let i = 0; i < draft.items.length; i++) {
+          const it = draft.items[i];
+          if (it.type === 'switch' && selectedIds.has(it.id)) {
+            if (insertIndex === -1) insertIndex = remaining.length;
+            children.push(it);
+          } else {
+            remaining.push(it);
+          }
+        }
+
+        if (children.length < 2) {
+          groupPrompt.style.display = 'none';
+          return;
+        }
+
+        const folder = {
+          type: 'folder',
+          id: ObsClickStore.newId('fld'),
+          label: name,
+          children
+        };
+        remaining.splice(insertIndex, 0, folder);
+        draft.items = remaining;
+        selectedIds.clear();
+        groupPrompt.style.display = 'none';
+        markDirty(true);
+        renderItemsList();
+      }
+
+      groupConfirmBtn.addEventListener('click', confirmGroupCreation);
+      groupNameInput.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          confirmGroupCreation();
+        } else if (ev.key === 'Escape') {
+          groupPrompt.style.display = 'none';
+        }
+      });
+
+      // Drag and drop
+      function removeDragSwitch(state) {
+        if (state.kind === 'top') {
+          const idx = draft.items.findIndex((i) => i.id === state.id);
+          if (idx === -1) return null;
+          return draft.items.splice(idx, 1)[0];
+        }
+        const fld = draft.items.find((i) => i.type === 'folder' && i.id === state.folderId);
+        if (!fld) return null;
+        const idx = fld.children.findIndex((c) => c.id === state.id);
+        if (idx === -1) return null;
+        return fld.children.splice(idx, 1)[0];
+      }
+
+      function clearDragStyles() {
+        for (const el of itemsList.querySelectorAll('.drag-over')) {
+          el.classList.remove('drag-over');
+        }
+      }
+
+      function moveToTopIndex(targetIndex) {
+        if (!dragState) return;
+        if (dragState.itemType === 'folder') {
+          const fromIdx = draft.items.findIndex((i) => i.id === dragState.id);
+          if (fromIdx === -1) return;
+          const [moved] = draft.items.splice(fromIdx, 1);
+          const adjusted = fromIdx < targetIndex ? targetIndex - 1 : targetIndex;
+          draft.items.splice(Math.max(0, Math.min(draft.items.length, adjusted)), 0, moved);
+          markDirty(true);
+          renderItemsList();
+          return;
+        }
+
+        let adjIndex = targetIndex;
+        if (dragState.kind === 'top') {
+          const fromIdx = draft.items.findIndex((i) => i.id === dragState.id);
+          if (fromIdx !== -1 && fromIdx < targetIndex) adjIndex--;
+        }
+        const moved = removeDragSwitch(dragState);
+        if (!moved) return;
+        selectedIds.delete(moved.id);
+        draft.items.splice(Math.max(0, Math.min(draft.items.length, adjIndex)), 0, moved);
+        markDirty(true);
+        renderItemsList();
+      }
+
+      function moveIntoFolder(folderId, childIndex) {
+        if (!dragState || dragState.itemType === 'folder') return;
+        const targetFolder = draft.items.find((i) => i.type === 'folder' && i.id === folderId);
+        if (!targetFolder) return;
+
+        let adjIndex = typeof childIndex === 'number' ? childIndex : targetFolder.children.length;
+        if (dragState.kind === 'child' && dragState.folderId === folderId) {
+          const fromIdx = targetFolder.children.findIndex((c) => c.id === dragState.id);
+          if (fromIdx !== -1 && fromIdx < adjIndex) adjIndex--;
+        }
+
+        const moved = removeDragSwitch(dragState);
+        if (!moved) return;
+        selectedIds.delete(moved.id);
+        targetFolder.children.splice(Math.max(0, Math.min(targetFolder.children.length, adjIndex)), 0, moved);
+        markDirty(true);
+        renderItemsList();
+      }
+
+      function describeTargetsMeta(sw, info) {
+        const parts = [];
+        if (info.isAB) {
+          if (info.summaryA) parts.push('Ativa: ' + info.summaryA);
+          if (info.summaryB) parts.push('Desativa: ' + info.summaryB);
+          return parts.join(' | ');
+        }
+        if (sw.activate.length === 1) {
+          const dir = DIRECTIONS.find((d) => d.value === sw.activate[0].direction);
+          return (info.summaryA || '') + (dir ? ' • ' + dir.label : '');
+        }
+        return info.summaryA ? 'Ativa: ' + info.summaryA : '';
+      }
+
+      function renderSwitchItemRow(sw, location) {
+        const isMissing = model.getSwitchState(sw) === 'missing';
+        const info = model.getSwitchDisplayInfo(sw);
+
+        const row = document.createElement('div');
+        row.className = 'cfg-item-row'
+          + (isMissing ? ' missing' : '')
+          + (editingId === sw.id ? ' being-edited' : '');
+        row.draggable = false;
+
+        row.addEventListener('dragstart', (ev) => {
+          ev.stopPropagation();
+          dragState = {
+            kind: location.folderId ? 'child' : 'top',
+            itemType: 'switch',
+            id: sw.id,
+            folderId: location.folderId || null
+          };
+          if (ev.dataTransfer) {
+            ev.dataTransfer.effectAllowed = 'move';
+            ev.dataTransfer.setData('text/plain', sw.id);
+          }
+        });
+
+        row.addEventListener('dragend', () => {
+          row.draggable = false;
+          dragState = null;
+          clearDragStyles();
+        });
+
+        row.addEventListener('dragover', (ev) => {
+          if (!dragState) return;
+          if (location.folderId && dragState.itemType === 'folder') return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          clearDragStyles();
+          row.classList.add('drag-over');
+        });
+
+        row.addEventListener('drop', (ev) => {
+          if (!dragState) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          clearDragStyles();
+          if (dragState.id === sw.id) return;
+          if (location.folderId) moveIntoFolder(location.folderId, location.index);
+          else moveToTopIndex(location.index);
+        });
+
+        const handle = document.createElement('span');
+        handle.className = 'drag-handle';
+        handle.textContent = '⋮⋮';
+        handle.title = 'Arrastar';
+        handle.addEventListener('mousedown', () => { row.draggable = true; });
+        handle.addEventListener('mouseup', () => { row.draggable = false; });
+        row.appendChild(handle);
+
+        if (!location.folderId) {
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = selectedIds.has(sw.id);
+          cb.title = 'Selecionar para agrupar em pasta';
+          cb.addEventListener('change', () => {
+            if (cb.checked) selectedIds.add(sw.id);
+            else selectedIds.delete(sw.id);
+            updateGroupToolbar();
+          });
+          row.appendChild(cb);
+        }
+
+        const titleEl = document.createElement('span');
+        titleEl.className = 'cfg-item-title';
+        titleEl.textContent = info.displayName;
+        row.appendChild(titleEl);
+
+        if (info.isAB) {
+          const abBadge = document.createElement('span');
+          abBadge.className = 'badge-ab';
+          abBadge.textContent = `A↔B (${info.countA}/${info.countB})`;
+          row.appendChild(abBadge);
+        } else if (info.singleSceneName) {
+          const modeBadge = document.createElement('span');
+          modeBadge.className = 'cfg-mode-badge';
+          modeBadge.textContent = 'Cena: ' + info.singleSceneName;
+          row.appendChild(modeBadge);
+        } else {
+          const modeBadge = document.createElement('span');
+          modeBadge.className = 'cfg-mode-badge';
+          modeBadge.textContent = info.countA > 1 ? `${info.countA} fontes` : 'Todas as cenas';
+          row.appendChild(modeBadge);
+        }
+
+        if (isMissing) {
+          const missBadge = document.createElement('span');
+          missBadge.className = 'cfg-mode-badge';
+          missBadge.style.color = 'var(--mixed)';
+          missBadge.textContent = 'Não encontrada';
+          row.appendChild(missBadge);
+        }
+
+        const meta = document.createElement('span');
+        meta.className = 'cfg-source-meta';
+        const metaText = describeTargetsMeta(sw, info);
+        meta.textContent = metaText;
+        meta.title = metaText;
+        row.appendChild(meta);
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.textContent = editingId === sw.id ? 'Editando...' : '✎ Editar';
+        editBtn.addEventListener('click', () => startEditSwitch(sw));
+        row.appendChild(editBtn);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'danger';
+        delBtn.textContent = '✕';
+        delBtn.title = 'Remover botão';
+        delBtn.addEventListener('click', () => {
+          if (editingId === sw.id) resetEditor();
+          if (location.folderId) {
+            const fld = draft.items.find((i) => i.type === 'folder' && i.id === location.folderId);
+            if (fld) fld.children.splice(location.index, 1);
+          } else {
+            draft.items.splice(location.index, 1);
+            selectedIds.delete(sw.id);
+          }
+          markDirty(true);
+          renderItemsList();
+        });
+        row.appendChild(delBtn);
+
+        return row;
+      }
+
+      function renderFolderRow(folder, topIndex) {
+        const box = document.createElement('div');
+        box.className = 'cfg-folder';
+        box.draggable = false;
+
+        box.addEventListener('dragstart', (ev) => {
+          if (ev.target !== box) return;
+          dragState = { kind: 'top', itemType: 'folder', id: folder.id, folderId: null };
+          if (ev.dataTransfer) {
+            ev.dataTransfer.effectAllowed = 'move';
+            ev.dataTransfer.setData('text/plain', folder.id);
+          }
+        });
+
+        box.addEventListener('dragend', () => {
+          box.draggable = false;
+          dragState = null;
+          clearDragStyles();
+        });
+
+        box.addEventListener('dragover', (ev) => {
+          if (!dragState || dragState.id === folder.id) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          clearDragStyles();
+          box.classList.add('drag-over');
+        });
+
+        box.addEventListener('drop', (ev) => {
+          if (!dragState || dragState.id === folder.id) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          clearDragStyles();
+          if (dragState.itemType === 'folder') moveToTopIndex(topIndex);
+          else moveIntoFolder(folder.id);
+        });
+
+        const head = document.createElement('div');
+        head.className = 'cfg-folder-head';
+
+        const handle = document.createElement('span');
+        handle.className = 'drag-handle';
+        handle.textContent = '⋮⋮';
+        handle.title = 'Arrastar pasta';
+        handle.addEventListener('mousedown', () => { box.draggable = true; });
+        handle.addEventListener('mouseup', () => { box.draggable = false; });
+        head.appendChild(handle);
+
+        const icon = document.createElement('span');
+        icon.textContent = '📁';
+        head.appendChild(icon);
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = folder.label || 'Pasta';
+        nameInput.style.width = '180px';
+        nameInput.addEventListener('input', () => {
+          folder.label = nameInput.value;
+          markDirty(true);
+        });
+        head.appendChild(nameInput);
+
+        const countSpan = document.createElement('span');
+        countSpan.style.fontSize = '11px';
+        countSpan.style.color = 'var(--text-muted)';
+        countSpan.style.flex = '1';
+        countSpan.textContent = `${folder.children.length} botão(ões)`;
+        head.appendChild(countSpan);
+
+        const ungroupBtn = document.createElement('button');
+        ungroupBtn.type = 'button';
+        ungroupBtn.textContent = 'Desagrupar';
+        ungroupBtn.addEventListener('click', () => {
+          const children = folder.children.slice();
+          draft.items.splice(topIndex, 1, ...children);
+          markDirty(true);
+          renderItemsList();
+        });
+        head.appendChild(ungroupBtn);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'danger';
+        delBtn.textContent = '✕';
+        delBtn.title = 'Remover pasta e seus botões';
+        delBtn.addEventListener('click', () => {
+          if (editingId && folder.children.some((c) => c.id === editingId)) {
+            resetEditor();
+          }
+          draft.items.splice(topIndex, 1);
+          markDirty(true);
+          renderItemsList();
+        });
+        head.appendChild(delBtn);
+
+        box.appendChild(head);
+
+        const childrenWrap = document.createElement('div');
+        childrenWrap.className = 'cfg-folder-children';
+        if (folder.children.length === 0) {
+          const hint = document.createElement('div');
+          hint.style.fontSize = '11px';
+          hint.style.color = 'var(--text-muted)';
+          hint.textContent = 'Pasta vazia — arraste botões para cá';
+          childrenWrap.appendChild(hint);
+        } else {
+          folder.children.forEach((ch, idx) => {
+            childrenWrap.appendChild(renderSwitchItemRow(ch, { folderId: folder.id, index: idx }));
+          });
+        }
+
+        box.appendChild(childrenWrap);
+        return box;
+      }
+
+      function renderItemsList() {
+        itemsList.innerHTML = '';
+        updateGroupToolbar();
+
+        if (!draft.items || draft.items.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'Nenhum botão adicionado ainda. Use o editor acima para criar o primeiro.';
+          itemsList.appendChild(empty);
+          return;
+        }
+
+        draft.items.forEach((item, idx) => {
+          if (item.type === 'folder') {
+            itemsList.appendChild(renderFolderRow(item, idx));
+          } else {
+            itemsList.appendChild(renderSwitchItemRow(item, { folderId: null, index: idx }));
+          }
+        });
+
+        const dropTail = document.createElement('div');
+        dropTail.style.height = '18px';
+        dropTail.style.borderRadius = '4px';
+        dropTail.style.border = '1px dashed transparent';
+        dropTail.addEventListener('dragover', (ev) => {
+          if (!dragState) return;
+          ev.preventDefault();
+          clearDragStyles();
+          dropTail.style.borderColor = 'var(--accent)';
+        });
+        dropTail.addEventListener('dragleave', () => {
+          dropTail.style.borderColor = 'transparent';
+        });
+        dropTail.addEventListener('drop', (ev) => {
+          dropTail.style.borderColor = 'transparent';
+          if (!dragState) return;
+          ev.preventDefault();
+          moveToTopIndex(draft.items.length);
+        });
+        itemsList.appendChild(dropTail);
+      }
+
+      function renderConfigForm() {
+        const ui = draft.ui || { density: 'compact', autoFit: false };
+        for (const r of uiDensityRadios) {
+          r.checked = r.value === (ui.density || 'compact');
+        }
+        uiAutoFitEl.checked = Boolean(ui.autoFit);
+        slideEnabledEl.checked = Boolean(draft.slide.enabled);
+        slideDurationEl.value = String(draft.slide.durationMs || 300);
+        renderScenePicker();
+        renderEditorSets();
+        renderItemsList();
+      }
+
+      async function loadAll() {
+        await model.detectCapabilities();
+        wsVersionWarn.style.display = model.hasPrivateSettings ? 'none' : 'flex';
+        obsVerBadge.textContent = model.obsVersion ? 'OBS ' + model.obsVersion : '';
+        obsVerBadge.style.display = model.obsVersion ? 'inline-block' : 'none';
+
+        const loaded = await ObsClickStore.loadConfig(ws);
+        currentCollection = loaded.collection;
+        draft = loaded.config;
+        collectionBadge.textContent = 'Coleção: ' + currentCollection;
+        collectionBadge.style.display = 'inline-block';
+        await model.rebuild();
+        selectedIds.clear();
+        editingId = null;
+        editorA = [];
+        editorB = [];
+        editorLabelEl.value = '';
+        editorCard.classList.remove('editing');
+        editingPill.style.display = 'none';
+        cancelEditBtn.style.display = 'none';
+        editorTitle.textContent = 'Adicionar novo botão';
+        editorSubmitBtn.textContent = 'Adicionar botão à lista';
+        markDirty(false);
+        renderConfigForm();
+      }
+
+      async function performSave(andClose) {
+        saveBtn.disabled = true;
+        saveCloseBtn.disabled = true;
+        saveError.style.display = 'none';
+        try {
+          draft = await ObsClickStore.saveConfig(ws, currentCollection, draft, { closeConfig: andClose });
+          const slideRes = await model.syncSlide(draft);
+          markDirty(false);
+          if (slideRes && slideRes.errors > 0) {
+            savedBadge.textContent = '✓ Salvo (aviso: erro ao aplicar Slide em ' + slideRes.errors + ' item(ns))';
+          } else {
+            savedBadge.textContent = '✓ Configurações salvas e aplicadas no painel';
+          }
+          savedBadge.style.display = 'inline';
+          renderItemsList();
+
+          if (andClose) {
+            try {
+              if (window.opener && !window.opener.closed) {
+                window.opener.postMessage({ app: 'obs-click', type: 'close-config' }, '*');
+              }
+            } catch (_) {}
+            try { window.close(); } catch (_) {}
+            try { window.open('', '_self'); window.close(); } catch (_) {}
+            setTimeout(() => {
+              savedBadge.textContent = '✓ Salvo! Se esta janela for uma dock nativa do OBS, feche-a pelo X da aba.';
+            }, 350);
+          }
+        } catch (err) {
+          saveError.textContent = 'Erro ao salvar: ' + (err && err.message ? err.message : 'falha desconhecida');
+          saveError.style.display = 'inline';
+        } finally {
+          saveBtn.disabled = false;
+          saveCloseBtn.disabled = false;
+        }
+      }
+
+      saveBtn.addEventListener('click', () => performSave(false));
+      saveCloseBtn.addEventListener('click', () => performSave(true));
+
+      reloadBtn.addEventListener('click', () => {
+        loadAll().catch((e) => console.error(e));
+      });
+
+      model.onChange((reason) => {
+        if (reason === 'rebuild') {
+          renderScenePicker();
+          renderEditorSets();
+          renderItemsList();
+        }
+      });
+
+      ws.on('CurrentSceneCollectionChanged', () => {
+        loadAll().catch((e) => console.error(e));
+      });
+
+      // Atualiza se o painel principal mudou P/M/G/Ajustar enquanto config está aberto
+      ws.on('CustomEvent', (ev) => {
+        const d = (ev && ev.app) ? ev : (ev && ev.eventData);
+        if (d && d.app === 'obs-click' && d.type === 'config-updated' && !dirty) {
+          ObsClickStore.loadConfig(ws).then((loaded) => {
+            if (loaded.collection === currentCollection && !dirty) {
+              draft.ui = loaded.config.ui;
+              for (const r of uiDensityRadios) r.checked = r.value === draft.ui.density;
+              uiAutoFitEl.checked = Boolean(draft.ui.autoFit);
+            }
+          }).catch(() => {});
+        }
+      });
+
+      ws.onStatus((status, err) => {
+        statusDot.className = 'status-dot ' + status;
+        statusDot.title = status;
+
+        if (status === 'connected') {
+          configSections.style.display = 'flex';
+          renderConnectCard(false);
+          loadAll().catch((e) => console.error(e));
+        } else if (status === 'auth_error') {
+          configSections.style.display = 'none';
+          collectionBadge.style.display = 'none';
+          obsVerBadge.style.display = 'none';
+          renderConnectCard(true, err || 'Senha incorreta');
+        } else {
+          configSections.style.display = 'none';
+          collectionBadge.style.display = 'none';
+          obsVerBadge.style.display = 'none';
+          const creds = ws.creds || ObsClickConnect.loadStoredCreds();
+          if (!creds) {
+            renderConnectCard(true, '');
+          } else if (status === 'disconnected' && !connFormVisible) {
+            renderConnectCard(true, 'Desconectado do OBS');
+          }
+        }
+      });
+
+      const initialCreds = ObsClickConnect.loadStoredCreds();
+      if (initialCreds) {
+        ws.connect(initialCreds).catch(() => {});
+      } else {
+        renderConnectCard(true, '');
+      }
+    })();
+  </script>
+</body>
+</html>
