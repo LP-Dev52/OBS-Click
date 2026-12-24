@@ -1,9 +1,15 @@
 <p align="center">
-  <img src="assets/logo.jpg" alt="OBS Click Plugin" width="380">
+  <img src="assets/logo.png" alt="OBS Click Plugin" width="420">
 </p>
 
 <p align="center">
   <a href="README.md">Português (BR)</a> | <strong>English</strong> | <a href="README.es.md">Español</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/LP-Dev52/OBS-Click/releases/latest/download/OBS-Click-Setup.exe">
+    <img src="https://img.shields.io/badge/Download_.exe_Installer_(Windows)-OBS--Click--Setup.exe-2563eb?style=for-the-badge&logo=windows" alt="Download OBS-Click-Setup.exe">
+  </a>
 </p>
 
 # OBS Click
@@ -19,7 +25,7 @@ Dockable HTML panel (*Custom Browser Dock*) for **OBS Studio** featuring **toggl
   - **Single:** shows or hides one or more sources (across all scenes or in a specific scene only, including items inside Groups).
   - **Reversible (A ↔ B):** turning ON shows **Set A** and hides **Set B**; turning OFF does the opposite. If states diverge manually, the switch enters a mixed state (amber) and clicking reapplies the ON state.
 - **Collapsible folders with master switch:** group switches into folders (`▸`/`▾`) with locally persisted collapse state and a master toggle in the header.
-- **3 density levels + `Fit` (`Ajustar`):** switch between **P** (Compact `26px`), **M** (Medium `34px`), **G** (Large `44px`), or **Ajustar** (dynamically fills dock width and height; opening a folder preserves button sizes and enables vertical scrolling). When a button is too narrow for its label and has enough vertical height, the label automatically stacks above the switch.
+- **3 density levels + `Ajustar` (Fit):** switch between **P** (Compact `26px`), **M** (Medium `34px`), **G** (Large `44px`), or **Ajustar** (dynamically fills dock width and height; opening a folder preserves button sizes and enables vertical scrolling). When a button is too narrow for its label and has enough vertical height, the label automatically stacks above the switch.
 - **Smart Slide effect:** via the companion Lua script (`obs-click.lua`), applies OBS's native *Slide* Show/Hide transition per source (`Left > Right`, `Right > Left`, `Top > Bottom`, `Bottom > Top`, or `None`), **automatically respecting** any Show/Hide transition already set manually on the source in OBS.
 - **Full editing & per-Scene-Collection storage:** edit existing buttons, set custom labels, drag-and-drop reorder, store settings inside OBS (tracking sources and scenes by UUID), and auto-refresh the main dock on save (with a **Save and close** button).
 
@@ -28,25 +34,45 @@ Dockable HTML panel (*Custom Browser Dock*) for **OBS Studio** featuring **toggl
 ## Requirements
 
 - **OBS Studio 30.2 or newer** (tested on **OBS 33.0.3**) with built-in **obs-websocket v5.6+**.
-- Zero external dependencies, servers, or build steps required.
+- Windows 10 / 11 (for the `.exe` installer). Zero external dependencies or build steps required.
 
 ---
 
 ## Installation
 
-### 1. Download the files
-Download this repository as a **ZIP** (*Code > Download ZIP* and extract it to a permanent folder) or clone with Git:
+### Option A — Windows `.exe` Installer (Recommended)
+
+1. **Close OBS Studio** first (so OBS does not overwrite the registered dock on exit).
+2. Download and run the installer from Releases:
+   - 👉 **[Download OBS-Click-Setup.exe (Latest)](https://github.com/LP-Dev52/OBS-Click/releases/latest/download/OBS-Click-Setup.exe)**
+   - *(Or browse [Releases](https://github.com/LP-Dev52/OBS-Click/releases).)*
+3. Pick an install folder (default: `%LOCALAPPDATA%\OBS-Click`), keep the automatic OBS dock registration checked, and click **Instalar OBS Click**.
+4. Then follow steps **1** (WebSocket) and **3** (Lua Script) below.
+
+### Option B — Manual Installation (ZIP or Git)
+
+Download this repository as a **ZIP** (*Code > Download ZIP* and extract to a permanent folder) or clone with Git:
 
 ```bash
 git clone https://github.com/LP-Dev52/OBS-Click.git
 ```
 
-### 2. Enable the OBS WebSocket Server
+---
+
+## Step-by-Step OBS Setup
+
+### 1. Enable the OBS WebSocket Server
 1. Open OBS Studio and go to **Tools > WebSocket Server Settings**.
 2. Check **Enable WebSocket server**.
 3. Note your **Server Port** (default `4455`) and **Server Password** (if authentication is enabled), then click **OK**.
 
-### 3. Add the "OBS Click" panel as a Custom Browser Dock
+<p align="center">
+  <img src="assets/guide-websocket.png" alt="Enable WebSocket Server in OBS Studio" width="760">
+</p>
+
+### 2. Add the "OBS Click" panel as a Custom Browser Dock
+> *(If you used the `.exe` installer, this step was already done automatically — just drag the **OBS Click** window to dock it in your OBS layout.)*
+
 1. In OBS, go to **Docks > Custom Browser Docks...**.
 2. Under **Dock Name**, enter: `OBS Click`
 3. Under **URL**, enter the local path to `obs-click.html` (use forward slashes `/` and `%20` for spaces):
@@ -56,22 +82,34 @@ git clone https://github.com/LP-Dev52/OBS-Click.git
    > **Tip:** you can also pass connection details in the URL:
    > `file:///PATH/TO/OBS-Click/obs-click.html?host=localhost&port=4455&password=YOUR_PASSWORD`
 4. Click **Apply** and **Close**, then dock the panel wherever you want in your OBS layout.
-5. On first launch (if not provided in the URL), enter **Host**, **Port**, and **Password** and click **Connect**.
 
-### 4. Load the Slide effect Lua script (optional)
+<p align="center">
+  <img src="assets/guide-dock.png" alt="Add Custom Browser Dock in OBS Studio" width="760">
+</p>
+
+### 3. Load the Slide effect Lua script (optional)
 1. In OBS, go to **Tools > Scripts**.
-2. Click **+** and select `obs-click.lua` from the plugin folder.
+2. Click **+** and select `obs-click.lua` from the plugin install folder.
 3. Click **Close**.
+
+<p align="center">
+  <img src="assets/guide-scripts.png" alt="Load obs-click.lua script in OBS Studio" width="760">
+</p>
 
 ---
 
 ## Usage
 
-1. Click the **gear icon (`⚙`)** at the top-right corner of the **OBS Click** panel to open the standalone settings window (`config.html`).
-2. Filter by **Scene**, pick a source, choose its scope (**All scenes** or **This scene only**) and **Slide** direction.
-3. Click **+ Em ATIVAR (A)** (and optionally **+ Em DESATIVAR (B)** for reversible `A ↔ B` switches), add an optional label, and click **Add button**.
-4. Click **✎ Editar** on any item to modify sources, label, or directions; drag by `⋮⋮` to reorder or group switches into folders.
-5. Click **Save settings** or **Save and close** — the main dock updates immediately.
+1. On first launch, enter **Host** (`localhost`), **Port** (`4455`), and **Password** and click **Connect**.
+2. Click the **gear icon (`⚙`)** at the top-right corner of the **OBS Click** panel to open the standalone settings window (`config.html`).
+3. Filter by **Scene**, pick a source, choose its scope (**All scenes** or **This scene only**) and **Slide** direction.
+4. Click **+ Em ATIVAR (A)** (and optionally **+ Em DESATIVAR (B)** for reversible `A ↔ B` switches), add an optional label, and click **Add button**.
+5. Click **✎ Editar** on any item to modify sources, label, or directions; drag by `⋮⋮` to reorder or group switches into folders.
+6. Click **Save settings** or **Save and close** — the main dock updates immediately.
+
+<p align="center">
+  <img src="assets/guide-usage.png" alt="OBS Click Dock and Settings Overview" width="840">
+</p>
 
 ---
 

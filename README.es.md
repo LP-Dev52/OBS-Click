@@ -1,9 +1,15 @@
 <p align="center">
-  <img src="assets/logo.jpg" alt="OBS Click Plugin" width="380">
+  <img src="assets/logo.png" alt="OBS Click Plugin" width="420">
 </p>
 
 <p align="center">
   <a href="README.md">Português (BR)</a> | <a href="README.en.md">English</a> | <strong>Español</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/LP-Dev52/OBS-Click/releases/latest/download/OBS-Click-Setup.exe">
+    <img src="https://img.shields.io/badge/Descargar_Instalador_.exe_(Windows)-OBS--Click--Setup.exe-2563eb?style=for-the-badge&logo=windows" alt="Descargar OBS-Click-Setup.exe">
+  </a>
 </p>
 
 # OBS Click
@@ -28,25 +34,45 @@ Panel HTML acoplable (*Custom Browser Dock*) para **OBS Studio** con botones tip
 ## Requisitos
 
 - **OBS Studio 30.2 o superior** (probado en **OBS 33.0.3**) con **obs-websocket v5.6+** integrado.
-- Sin dependencias externas, servidores ni compilación.
+- Windows 10 / 11 (para el instalador `.exe`). Sin dependencias externas ni compilación.
 
 ---
 
 ## Instalación
 
-### 1. Descargar los archivos
+### Opción A — Instalador `.exe` (Windows, recomendado)
+
+1. **Cierra OBS Studio** antes de instalar (para que OBS no sobrescriba la configuración al cerrarse).
+2. Descarga y ejecuta el instalador desde Releases:
+   - 👉 **[Descargar OBS-Click-Setup.exe (Última versión)](https://github.com/LP-Dev52/OBS-Click/releases/latest/download/OBS-Click-Setup.exe)**
+   - *(O visita la pestaña [Releases](https://github.com/LP-Dev52/OBS-Click/releases).)*
+3. Elige la carpeta de instalación (predeterminada: `%LOCALAPPDATA%\OBS-Click`), deja marcada la opción de registrar el panel automáticamente en OBS y pulsa **Instalar OBS Click**.
+4. Luego sigue los pasos **1** (WebSocket) y **3** (Script Lua) abajo.
+
+### Opción B — Instalación manual (ZIP o Git)
+
 Descarga este repositorio como **ZIP** (*Code > Download ZIP* y descomprímelo en una carpeta fija) o clónalo con Git:
 
 ```bash
 git clone https://github.com/LP-Dev52/OBS-Click.git
 ```
 
-### 2. Activar el Servidor WebSocket en OBS
+---
+
+## Configuración paso a paso en OBS
+
+### 1. Activar el Servidor WebSocket en OBS
 1. Abre OBS Studio y ve a **Herramientas > Ajustes del servidor WebSocket**.
 2. Marca **Activar servidor WebSocket**.
 3. Anota el **Puerto del servidor** (predeterminado `4455`) y la **Contraseña** (si está habilitada) y pulsa **Aceptar**.
 
-### 3. Añadir el panel "OBS Click" como Dock
+<p align="center">
+  <img src="assets/guide-websocket.png" alt="Activar Servidor WebSocket en OBS Studio" width="760">
+</p>
+
+### 2. Añadir el panel "OBS Click" como Dock
+> *(Si usaste el instalador `.exe`, este paso ya se realizó automáticamente — solo arrastra la ventana **OBS Click** para acoplarla donde prefieras en OBS.)*
+
 1. En OBS, ve a **Paneles > Paneles de navegador personalizados...** (*Docks > Custom Browser Docks...*).
 2. En **Nombre del panel**, escribe: `OBS Click`
 3. En **URL**, indica la ruta local al archivo `obs-click.html` (usa barras `/` y `%20` en lugar de espacios):
@@ -56,22 +82,34 @@ git clone https://github.com/LP-Dev52/OBS-Click.git
    > **Consejo:** también puedes pasar los datos de conexión en la URL:
    > `file:///RUTA/HACIA/OBS-Click/obs-click.html?host=localhost&port=4455&password=TU_CONTRASEÑA`
 4. Pulsa **Aplicar** y **Cerrar**, y acopla el panel donde prefieras en el diseño de OBS.
-5. La primera vez (si no se pasó en la URL), introduce **Host**, **Puerto** y **Contraseña** y pulsa **Conectar**.
 
-### 4. Cargar el script del efecto Deslizar (opcional)
+<p align="center">
+  <img src="assets/guide-dock.png" alt="Añadir Panel de Navegador Personalizado en OBS Studio" width="760">
+</p>
+
+### 3. Cargar el script del efecto Deslizar (opcional)
 1. En OBS, ve a **Herramientas > Scripts**.
 2. Pulsa **+** y selecciona `obs-click.lua` dentro de la carpeta del plugin.
 3. Pulsa **Cerrar**.
+
+<p align="center">
+  <img src="assets/guide-scripts.png" alt="Cargar script obs-click.lua en OBS Studio" width="760">
+</p>
 
 ---
 
 ## Uso
 
-1. Haz clic en el icono de **engranaje (`⚙`)** en la esquina superior derecha del panel **OBS Click** para abrir la ventana de configuración (`config.html`).
-2. Filtra por **Escena**, elige una fuente, selecciona su alcance (**Todas las escenas** o **Solo en esta escena**) y la dirección de **Deslizar**.
-3. Pulsa **+ Em ATIVAR (A)** (y opcionalmente **+ Em DESATIVAR (B)** para interruptores reversibles `A ↔ B`), escribe un alias opcional y pulsa **Añadir botón**.
-4. Usa **✎ Editar** en cualquier elemento para modificar fuentes, alias o direcciones; arrastra desde `⋮⋮` para reordenar o agrupa botones en carpetas.
-5. Pulsa **Guardar configuración** o **Guardar y cerrar** — el panel principal se actualizará al instante.
+1. La primera vez, introduce **Host** (`localhost`), **Puerto** (`4455`) y **Contraseña** del WebSocket y pulsa **Conectar**.
+2. Haz clic en el icono de **engranaje (`⚙`)** en la esquina superior derecha del panel **OBS Click** para abrir la ventana de configuración (`config.html`).
+3. Filtra por **Escena**, elige una fuente, selecciona su alcance (**Todas las escenas** o **Solo en esta escena**) y la dirección de **Deslizar**.
+4. Pulsa **+ Em ATIVAR (A)** (y opcionalmente **+ Em DESATIVAR (B)** para interruptores reversibles `A ↔ B`), escribe un alias opcional y pulsa **Añadir botón**.
+5. Usa **✎ Editar** en cualquier elemento para modificar fuentes, alias o direcciones; arrastra desde `⋮⋮` para reordenar o agrupa botones en carpetas.
+6. Pulsa **Guardar configuración** o **Guardar y cerrar** — el panel principal se actualizará al instante.
+
+<p align="center">
+  <img src="assets/guide-usage.png" alt="Vista general de OBS Click y Configuración" width="840">
+</p>
 
 ---
 

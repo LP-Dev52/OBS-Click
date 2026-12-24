@@ -71,3 +71,8 @@ Testing/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Installer build artifacts (published via GitHub Releases)
+OBS-Click-Setup.exe
+installer/obs-click-payload.zip
+installer/_stage/
